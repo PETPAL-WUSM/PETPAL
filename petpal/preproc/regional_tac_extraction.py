@@ -12,7 +12,7 @@ import pandas as pd
 from .segmentation_tools import combine_regions_as_mask
 from ..utils import image_io
 from ..utils.scan_timing import ScanTimingInfo
-from ..utils.dimension import check_physical_space_for_ants_image_pair
+from ..utils.dimension import check_physical_space_for_ants_image_pair, validate_array_dimension
 from ..utils.time_activity_curve import TimeActivityCurve
 from ..meta.label_maps import LabelMapLoader
 from ..meta.auto_cli import auto_cli
@@ -59,8 +59,8 @@ def extract_roi_voxel_tacs_from_image_using_mask(input_image: ants.core.ANTsImag
         out_voxels (np.ndarray): Array of voxel TACs of shape (num_voxels, num_frames)
 
     Raises:
-         AssertionError: If input image is not 4D-image.
-         AssertionError: If mask image is not in the same physical space as the input image.
+         ValueError: If input image is not 4D-image.
+         ValueError: If mask image is not in the same physical space as the input image.
 
     Example:
 
@@ -81,11 +81,12 @@ def extract_roi_voxel_tacs_from_image_using_mask(input_image: ants.core.ANTsImag
             np.savetxt("time_series.tsv", time_series, delimiter='\t')
             
     """
-    assert len(input_image.shape) == 4, "Input image must be 4D."
-    assert check_physical_space_for_ants_image_pair(input_image, mask_image), (
-        "Images must have the same physical dimensions.")
+    input_arr = input_image.numpy()
+    validate_array_dimension(input_arr=input_arr, dimension=4)
+    if not check_physical_space_for_ants_image_pair(input_image, mask_image):
+        raise ValueError("Input and mask images must have the same physical dimensions.")
 
-    out_voxels = apply_mask_4d(input_arr=input_image.numpy(),
+    out_voxels = apply_mask_4d(input_arr=input_arr,
                                mask_arr=mask_image.numpy(),
                                verbose=verbose)
     return out_voxels
@@ -110,8 +111,8 @@ def apply_mask_4d(input_arr: np.ndarray,
         out_voxels (np.ndarray): Time series of each voxel in the mask, as a flattened numpy array.
 
     Raises:
-         AssertionError: If input array is not 4D.
-         AssertionError: If input and mask array shapes are mismatched.
+         ValueError: If input array is not 4D.
+         ValueError: If input and mask array shapes are mismatched.
 
     Example:
 
@@ -135,9 +136,9 @@ def apply_mask_4d(input_arr: np.ndarray,
             np.savetxt("time_series.tsv", time_series, delimiter='\t')
 
     """
-    assert len(input_arr.shape) == 4, "Input array must be 4D."
-    assert input_arr.shape[:3] == mask_arr.shape, (
-            "Array must have the same physical dimensions.")
+    validate_array_dimension(input_arr=input_arr, dimension=4)
+    if input_arr.shape[:3] != mask_arr.shape:
+        raise ValueError("Array must have the same physical dimensions.")
 
     x_inds, y_inds, z_inds = mask_arr.nonzero()
     out_voxels = input_arr[x_inds, y_inds, z_inds, :]
